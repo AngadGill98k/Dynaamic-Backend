@@ -1,0 +1,44 @@
+.right_con{
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    
+    background-color: aquamarine;
+    flex: 1;
+}
+.right_main{
+    display: flex;
+    flex-direction: row;
+    box-sizing: border-box;
+    
+    background-color: burlywood;
+    flex: 1;
+}
+.table_con{
+    background-color: chartreuse;
+    width: auto;
+    flex: 1;
+    box-sizing: border-box;
+}
+.table{
+    display: flex;
+    flex-direction: row;
+    box-sizing: border-box;
+    width: auto;
+    
+    list-style: none;
+    padding: 0px;
+    margin: 0px
+}
+.sub_top_nav{
+    display: flex;
+    flex-direction: row;
+    box-sizing: border-box;
+    width: 100%;
+    background-color: coral;
+    
+}
+
+.table_con{
+    flex: 1;
+}

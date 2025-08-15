@@ -1,0 +1,8 @@
+.left_con{
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    max-width: 30%;
+    background-color: aqua;
+    flex: 1;
+}
