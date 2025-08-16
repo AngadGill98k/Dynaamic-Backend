@@ -120,6 +120,7 @@ const Right = () => {
                     settable(data.info.data)
                     settmembers(data.info.members)
                     setadmin(data.info.admin)
+                    set_act_table(data.info.data[0])
                 }
             })
             .catch(err => console.error(err));
@@ -158,22 +159,25 @@ const Right = () => {
 
     let column = useRef()
     function fetchdata() {
-        fetch('', {
-            method: 'GET',
+         fetch('http://localhost:3001/get_db_data', {
+            method: 'POST',
             credentials: 'include',
             headers: {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${token}`
-            }
+            },
+            body: JSON.stringify({
+                db
+            })
         })
             .then(res => res.json())
             .then(data => {
-                console.log(data);
+
                 if (data.msg) {
-                    console.log(data.table);
-                    settable(data.table)
-                    settmembers(data.members)
-                    setadmin(data.admin)
+                    console.log(data.info);
+                    settable(data.info.data)
+                    settmembers(data.info.members)
+                    setadmin(data.info.admin)
                 }
             })
             .catch(err => console.error(err));
@@ -210,7 +214,7 @@ const Right = () => {
                 console.log(data);
                 if (data.msg) {
                     set_act_table(data.table)
-                    // fetchdata()
+                    fetchdata()
                 }
             })
             .catch(err => console.error(err));

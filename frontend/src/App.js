@@ -26,8 +26,8 @@ function App() {
  
   return (
     <>
-    {/* <Main/> */}
-    <Doc/>
+    <Main/>
+    {/* <Doc/> */}
     </>
   );
 }
