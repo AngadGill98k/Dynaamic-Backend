@@ -82,13 +82,13 @@ const Login = () => {
   })
     .then(res => res.json())
     .then(data => {
-      console.log(data);
+      console.log(data); 
 
       if(data.data.signin.message === 'Login successful') {
         console.log("jwt toekn",data.data.signin.token);
         dispatch(jwtToken(data.data.token))
         localStorage.setItem("token", data.data.signin.token);
-        navigate('/home')
+        navigate('/home') 
       } 
         
       

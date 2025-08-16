@@ -364,7 +364,7 @@ const Right = () => {
                 <div className='table_con'>
 
                     <table className='table'>
-                        {act_table.columns?.length > 0 ?(<>
+                        {act_table?.columns?.length > 0 ?(<>
 
                             {act_table.columns.map((item, index) => {
                                 return (<>

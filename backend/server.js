@@ -47,7 +47,9 @@ const prisma = new PrismaClient()
 
 const cors = require("cors");
 app.use(cors({
-  origin: "http://localhost:3000",
+  origin: "*",
+  // origin: "http://localhost:3000",
+  methods: ["GET", "POST"],
   credentials: true
 }));
 
@@ -148,8 +150,8 @@ const typeDefs = `
 }
 
   type Mutation {
-    signup(name: String!, pass: String!, mail: String!): User
-    signin(name: String!, pass: String!, mail: String!): AuthResponse
+    signup(data: JSON!): JSON
+    signin(name: String!, pass: String!, mail: String!,db_id: ID!,table_name: String!): AuthResponse
     find_customers(db_id: ID!,details: JSON!): User
     add_row(data: JSON!): Database
     find(data: JSON!): JSON
@@ -170,7 +172,7 @@ const resolvers = {
 
     get_db: async (parent, args) => {
       console.log(args.id);
-      let database=await prisma.databases.findFirst({ where: { admin:  Number(args.id)} });
+      let database = await prisma.databases.findFirst({ where: { admin: Number(args.id) } });
       console.log(database);
       return database
     }
@@ -178,45 +180,123 @@ const resolvers = {
 
   Mutation: {
     signup: async (parent, args) => {
-      const { name, pass, mail } = args;
+      const { data } = args;
+      const { db_id, tables } = data;
 
-      const existingUser = await prisma.user.findUnique({ where: { mail } });
-      if (existingUser) {
-        throw new Error("User with this email already exists");
+      let database = await prisma.databases.findUnique({ where: { id: db_id } });
+      console.log("database is", database);
+
+      if (!database || !Array.isArray(database.data)) {
+        console.log("Invalid database data");
+        return null;
       }
 
-      const hashedPass = await bcrypt.hash(pass, 10);
+      // Loop over each table provided in input
+      tables.forEach(table => {
+        let dbTable = database.data.find(t => t.table_name === table.table_name);
 
-      return await prisma.user.create({
-        data: { name, mail, pass: hashedPass }
+        if (dbTable) {
+          // Loop over data rows to insert
+          table.data.forEach(obj => {
+            let col = dbTable.columns.find(c => c.column_name === obj.column_name);
+            if (col) {
+              // Make sure the column has a rows array
+              if (!Array.isArray(col.rows)) {
+                col.rows = [];
+              }
+              if (col.column_name === "pass" || col.column_name === "password") {
+                let hashedpass = bcrypt.hashSync(obj.data_to_insert, 10);
+                const rowIndex = col.rows.push(hashedpass) - 1; // push returns new length
+                col.unique.push(rowIndex);
+              } else {
+                const rowIndex = col.rows.push(obj.data_to_insert) - 1; // push returns new length
+                col.unique.push(rowIndex);
+              }
+
+            }
+          });
+        }
       });
+
+      console.log("Updated database data:", JSON.stringify(database.data, null, 2));
+
+      // Save the updated data back to the DB
+      await prisma.databases.update({
+        where: { id: db_id },
+        data: { data: database.data }
+      });
+
+      return database;
     },
     signin: async (parent, args) => {
-      const { name, pass, mail } = args;
-      
-  const user = await prisma.user.findUnique({ where: { mail } });
-  
-  if (!user) {
-    return { message: "User not found", token: null, id: null, name: null, mail: null };
-  }
 
-  const valid = await bcrypt.compare(pass, user.pass);
-  if (!valid) {
-    return { message: "Incorrect password", token: null, id: null, name: null, mail: null };
-  }
+      console.log("signin", args);
+      let { name, pass, mail, db_id, table_name } = args;
+      console.log(name, pass, mail, db_id, table_name);
+      const db_id_int = Number(db_id);
 
-  const payload = { id: user.id, mail: user.mail };
-  const token = jwt.sign(payload, SECRET_KEY, { expiresIn: '1h' });
 
-  return {
-    message: "Login successful",
-    token,
-    id: user.id,
-    name: user.name,
-    mail: user.mail
-  };
-}
-,
+      let database = await prisma.databases.findUnique({ where: { id: db_id_int } });
+
+      if (!database) {
+        return { message: "Database not found", token: null, id: null, name: null, mail: null };
+      }
+      let table = database.data.find(t => t.table_name === args.table_name);
+      console.log("table is", table);
+      if (!table) {
+        return { message: "Table not found", token: null, id: null, name: null, mail: null };
+      }
+      let mailColumn = table.columns.find(c => c.column_name === "mail");
+
+      if (!mailColumn) {
+        return { message: "User not found", token: null, id: null, name: null, mail: null };
+      }
+
+      // Get the index of the email in the rows array
+      let userIndex = mailColumn.rows.findIndex(r => r === mail);
+
+      if (userIndex === -1) {
+        return { message: "User not found", token: null, id: null, name: null, mail: null };
+      }
+
+      console.log("User index in rows array:", userIndex);
+
+      let pass_col = table.columns.find(c => c.column_name === "pass" || c.column_name === "password");
+
+      if (!pass_col) {
+        return { message: "Password column not found", token: null, id: null, name: null, mail: null };
+      }
+
+      // Use the same index as the email
+      let hashedPass = pass_col.rows[userIndex];
+
+      console.log("Hashed password for this user:", hashedPass);
+
+      // Then compare with bcrypt
+      const valid = await bcrypt.compare(pass, hashedPass);
+      if (!valid) {
+        return { message: "Incorrect password", token: null, id: null, name: null, mail: null };
+      }
+      let id = userIndex; // or generate some unique ID if needed
+      let mailcolumn = table.columns.find(c => c.column_name === "mail");
+      let nameColumn = table.columns.find(c => c.column_name === "user"); // or "name"
+      let mailValue = mailcolumn.rows[userIndex];
+      let nameValue = nameColumn ? nameColumn.rows[userIndex] : null;
+
+      const payload = {
+        id,          // use the row index as a simple ID
+        mail: mailValue
+      };
+      const token = jwt.sign(payload, SECRET_KEY, { expiresIn: '1h' });
+
+      return {
+        message: "Login successful",
+        token,
+        id: "user.id",
+        name: "user.name",
+        mail: "user.mail"
+      };
+    },
 
     add_row: async (parent, args) => {
       const { data } = args;
@@ -386,11 +466,11 @@ app.post('/logout', (req, res) => {
 
 //use this is proected routes passport.authenticate('jwt', { session: false }),
 
-app.get('/get_id',passport.authenticate('jwt', { session: false }), (req, res) => {
+app.get('/get_id', passport.authenticate('jwt', { session: false }), (req, res) => {
   try {
-    let userid=req.user
+    let userid = req.user
     console.log("id is ", userid);
-    res.status(200).json({ message: 'GET success',userid });
+    res.status(200).json({ message: 'GET success', userid });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
